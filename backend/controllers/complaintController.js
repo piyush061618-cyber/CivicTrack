@@ -2,7 +2,8 @@
 const Complaint = require("../models/Complaint");
 const cloudinary = require("../config/cloudinary");
 const {
-  classifyComplaintImage
+  classifyComplaintImage,
+  compareComplaints
 } = require("../services/aiServices");
 
 const ComplaintCluster = require("../models/ComplaintCluster");
@@ -399,40 +400,106 @@ const createComplaint = async (req, res) => {
     }).populate("complaints", "title description user");
 
     // 10. Find a cluster with similar complaint text
+    
+    // 10. Find a cluster using AI semantic similarity
     const newComplaintText =
       `${complaint.title} ${complaint.description}`;
 
     let matchingCluster = null;
 
     for (const cluster of nearbyClusters) {
-      // Compare against the cluster's representative title
-      let bestSimilarity = calculateSimilarity(
+      let bestSemanticSimilarity = 0;
+      let bestTextSimilarity = calculateSimilarity(
         newComplaintText,
         cluster.title
       );
 
-      // Also compare against existing individual complaints
+      let aiComparisonSucceeded = false;
+
+      // Compare against existing individual complaints
       for (const existingComplaint of cluster.complaints) {
         const existingText =
           `${existingComplaint.title} ${existingComplaint.description}`;
 
-        const similarity = calculateSimilarity(
+        // Traditional text similarity
+        const textSimilarity = calculateSimilarity(
           newComplaintText,
           existingText
         );
 
-        bestSimilarity = Math.max(
-          bestSimilarity,
-          similarity
+        bestTextSimilarity = Math.max(
+          bestTextSimilarity,
+          textSimilarity
         );
+
+        // AI semantic comparison
+        const aiResult = await compareComplaints(
+          complaint.title,
+          complaint.description,
+          existingComplaint.title,
+          existingComplaint.description
+        );
+
+        if (
+          aiResult &&
+          typeof aiResult.similarity === "number"
+        ) {
+          aiComparisonSucceeded = true;
+
+          bestSemanticSimilarity = Math.max(
+            bestSemanticSimilarity,
+            aiResult.similarity
+          );
+        }
       }
 
-      // Minimum similarity threshold: 20%
-      if (bestSimilarity >= 0.20) {
+      // If the cluster has no populated complaints,
+      // compare against its representative title.
+      if (cluster.complaints.length === 0) {
+        const aiResult = await compareComplaints(
+          complaint.title,
+          complaint.description,
+          cluster.title,
+          ""
+        );
+
+        if (
+          aiResult &&
+          typeof aiResult.similarity === "number"
+        ) {
+          aiComparisonSucceeded = true;
+
+          bestSemanticSimilarity = Math.max(
+            bestSemanticSimilarity,
+            aiResult.similarity
+          );
+        }
+      }
+
+      // AI threshold: 0.70
+      const isSemanticMatch =
+        bestSemanticSimilarity >= 0.70;
+
+      // Use traditional similarity only when AI is unavailable.
+      const isTraditionalMatch =
+        !aiComparisonSucceeded &&
+        bestTextSimilarity >= 0.20;
+
+      console.log("Duplicate detection result:", {
+        clusterId: cluster._id,
+        semanticSimilarity: bestSemanticSimilarity,
+        textSimilarity: bestTextSimilarity,
+        aiComparisonSucceeded,
+        isSemanticMatch,
+        isTraditionalMatch
+      });
+
+      if (isSemanticMatch || isTraditionalMatch) {
         matchingCluster = cluster;
         break;
       }
     }
+
 
     // 11. Add complaint to an existing cluster
     if (matchingCluster) {

@@ -5,3 +5,4 @@ pillow
 transformers
 torch
 python-dotenv
+sentence-transformers

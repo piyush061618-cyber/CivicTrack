@@ -1,7 +1,8 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from PIL import Image, UnidentifiedImageError
 from io import BytesIO
-
+from pydantic import BaseModel
+from app.duplicate_detector import compare_complaints
 from app.image_classifier import classify_image
 
 app = FastAPI(
@@ -75,3 +76,36 @@ async def classify_complaint_image(
             status_code=500,
             detail="Unable to classify the image."
         )
+
+
+class ComplaintComparisonRequest(BaseModel):
+    title1: str
+    description1: str
+    title2: str
+    description2: str
+
+
+@app.post("/compare-complaints")
+async def compare_complaints_endpoint(
+    request: ComplaintComparisonRequest
+):
+    try:
+        result = compare_complaints(
+            request.title1,
+            request.description1,
+            request.title2,
+            request.description2
+        )
+
+        return {
+            "success": True,
+            "data": result
+        }
+
+    except Exception as error:
+        print("Duplicate detection error:", str(error))
+
+        return {
+            "success": False,
+            "message": "Duplicate comparison failed"
+        }

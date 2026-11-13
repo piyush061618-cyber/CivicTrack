@@ -32,6 +32,39 @@ const classifyComplaintImage = async (imageBuffer, filename, mimeType) => {
   }
 };
 
+const compareComplaints = async (
+  title1,
+  description1,
+  title2,
+  description2
+) => {
+  try {
+    const response = await axios.post(
+      "http://127.0.0.1:8001/compare-complaints",
+      {
+        title1,
+        description1,
+        title2,
+        description2
+      },
+      {
+        timeout: 60000
+      }
+    );
+
+    return response.data.data;
+
+  } catch (error) {
+    console.error(
+      "AI duplicate detection failed:",
+      error.response?.data || error.message
+    );
+
+    return null;
+  }
+};
+
 module.exports = {
-  classifyComplaintImage
+  classifyComplaintImage,
+  compareComplaints
 };
