@@ -1,0 +1,631 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,amsmath,amssymb,graphicx,tabularx,array,enumitem,titlesec}
+\usepackage[table]{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\definecolor{navy}{HTML}{123D6A}
+\definecolor{pale}{HTML}{EFF3F8}
+\titleformat{\section}{\large\bfseries\sffamily\color{navy}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries\sffamily\color{navy}}{\thesubsection}{0.5em}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{nosep,leftmargin=*}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\emergencystretch}{3em}
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\LARGE\bfseries PROJECT REPORT\par}
+\vspace{1cm}
+{\Huge\bfseries\color{navy} CivicTrack (JanSetu)\par}
+\vspace{0.5cm}
+{\Large An AI-Powered Smart Civic Complaint Management and Monitoring System\par}
+\vspace{1.2cm}
+{\large\bfseries Research focus:\par}
+{\Large Predictive Models and Generative AI-Based Synthetic Dataset Generation for Evaluating an AI-Powered Civic Complaint Management System\par}
+\vfill
+{\large Submitted by: Piyush Singh\\ Roll Number: 24MCCE05\\ Academic Year: 2026--2027\par}
+\vspace{1.5cm}
+\end{titlepage}
+\section*{ABSTRACT}
+CivicTrack, also referred to as JanSetu, is a web-based civic complaint management system intended to make the reporting and monitoring of local infrastructure problems more organised. Citizens can submit complaints about issues such as potholes, damaged roads, garbage accumulation, broken streetlights, water leakage and drainage problems. A complaint can include a written description, a selected category, a photograph and geographical coordinates. Administrators can review submitted reports, update their status and examine the distribution of complaints through map-based views.
+
+The application combines a conventional web application architecture with a separately deployed artificial intelligence service. The frontend is developed with React.js and Vite. The main application backend uses Node.js and Express.js, while MongoDB stores application records. Uploaded photographs are stored through Cloudinary. A Python service built with FastAPI performs image classification using the pretrained openai/clip-vit-base-patch32 model. The model compares an uploaded image with text descriptions of possible civic issue categories and returns a suggested category with a similarity score. The service also exposes a complaint-comparison operation intended to identify descriptions that may refer to the same issue.
+
+A key design decision is that a repeated report is not discarded as an invalid submission. Each citizen report remains an individual record, with its own identifier and status history. Reports that appear related can be associated with a common complaint cluster. Category, geographical proximity and semantic comparison can be considered together when identifying related reports. This preserves the experience of each citizen while giving administrators a consolidated view of recurring problems.
+
+The report also presents a proposed research extension: generative-AI-based creation of synthetic civic complaint data and the evaluation of predictive models for complaint volume, resolution time and geographical hotspots. These experiments are research proposals, not features claimed as already implemented. The proposed evaluation considers predictive performance, synthetic-data fidelity, diversity, privacy risk and usefulness for downstream prediction.
+
+\section*{Keywords}
+Civic technology; smart city; complaint management; CLIP; zero-shot image classification; semantic similarity; geographical clustering; synthetic data; predictive analytics.
+
+Implementation status is stated conservatively. Reported capabilities are based on the supplied project context and earlier project status document. Proposed experiments are labelled separately.
+
+\clearpage
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+\section*{Abbreviations}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.372\hsize\raggedright\arraybackslash}X|>{\hsize=1.628\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Term & \color{white}\bfseries Meaning \\ \hline
+AI & Artificial Intelligence \\ \hline
+API & Application Programming Interface \\ \hline
+CLIP & Contrastive Language–Image Pre-training \\ \hline
+GPS & Global Positioning System \\ \hline
+GIS & Geographical Information System \\ \hline
+HTTP & Hypertext Transfer Protocol \\ \hline
+NLP & Natural Language Processing \\ \hline
+REST & Representational State Transfer \\ \hline
+UI & User Interface \\ \hline
+ViT-B/32 & Vision Transformer Base with 32-pixel patch size \\ \hline
+\end{tabularx}
+\end{center}
+% The table of contents is generated automatically.
+
+\clearpage
+\section{INTRODUCTION AND PROJECT BACKGROUND}
+\subsection{Background}
+Public spaces and basic infrastructure require regular attention. A damaged road, overflowing waste point, blocked drain or non-functioning streetlight can affect many people in the same neighbourhood. In practice, residents may report such problems through different channels, and the information received by an authority may be incomplete or difficult to compare. A person may describe a pothole using a short message, another may upload a photograph, and a third may report the same location using different words. When reports are stored separately, staff may need to spend time identifying whether they refer to one physical issue or several different issues.
+
+A digital complaint platform can provide a common place for recording these reports. However, collecting complaints is only one part of the task.
+
+Administrators also need to understand where issues are occurring, whether several reports describe the same problem, and how a complaint moves from submission to resolution. CivicTrack was developed around this broader requirement. It combines citizen-facing reporting with administrative monitoring and selected AI-assisted functions.
+
+\subsection{Project Overview}
+CivicTrack (JanSetu) is an AI-powered web application for civic complaint registration, tracking and monitoring. A citizen can create an account, submit a complaint with text and supporting information, and later check its status. An administrator can review complaints, change their status and use map-based views to inspect the geographical distribution of reports. The application supports issue categories including pothole, garbage, streetlight, water leakage, road damage, drainage and other.
+
+The project uses a modular architecture. The React frontend communicates with a Node.js/Express backend through REST APIs. The backend is responsible for the main application workflow, including access control, complaint operations and database interaction. AI operations are delegated to a separate Python FastAPI service. This separation keeps the application logic distinct from model inference and allows the AI service to be developed and tested independently.
+
+\subsection{Need for an Integrated System}
+The value of CivicTrack is not limited to the use of an image model. Its main purpose is to connect reporting, evidence, location, complaint records and administrative review. The photograph may help suggest an issue category; the written description may help compare one report with another; and the coordinates may help identify nearby reports. These signals support administrative review, but they do not replace it. The final decision about the handling of a complaint remains a human and institutional responsibility.
+
+\subsection{Report Organisation}
+The following sections describe the problem, objectives, related research, CLIP-based classification, semantic comparison, geographical clustering, application modules and implementation structure. The final research sections outline a proposed synthetic-data and predictive-modelling study. The last page presents the system architecture and explains the communication between its components.
+
+\section{PROBLEM DEFINITION, OBJECTIVES AND SCOPE}
+\subsection{Problem Definition}
+Civic complaints often contain overlapping information but arrive as independent reports. A single road defect may be reported by several residents, each using different language and submitting a different photograph. At the same time, two reports that are geographically close may describe different issues. A system that relies only on text matching or only on distance can therefore make incorrect associations. Administrators also need a way to understand the concentration of reports without losing the individual complaint records.
+
+The project addresses the need for a structured platform that records complaints consistently and assists administrators in reviewing repeated or geographically related reports. It aims to reduce avoidable manual comparison while preserving the identity and status of every citizen submission.
+
+\subsection{Objectives}
+\begin{itemize}
+\item Provide registration and login for citizens and administrators, with role-based access to application functions.
+
+\item Allow citizens to submit a complaint with a title, description, category, photograph and GPS coordinates.
+
+\item Store complaint records and maintain status information so that citizens can follow progress.
+
+\item Use a pretrained CLIP model to suggest a civic issue category from an uploaded image.
+
+\item Compare complaint descriptions semantically to identify reports that may refer to the same physical issue.
+
+\item Group related reports into complaint clusters using category, geographical proximity and semantic information.
+
+\item Provide administrators with map-based complaint and cluster views for monitoring.
+
+\item Develop a research plan for evaluating predictive models using synthetic civic complaint data.
+
+\end{itemize}
+\subsection{Scope of the Implemented Application}
+The current application scope includes citizen and administrator workflows, complaint registration, image upload, GPS capture, AI-based image category suggestions, semantic complaint comparison, geographical grouping and map-based monitoring. Complaint editing and deletion are also included in the supplied project description. The system retains individual complaint records even when reports are associated with a shared cluster.
+
+\subsection{Scope of the Proposed Research}
+The research extension considers synthetic complaint dataset generation and predictive analysis. It proposes studying complaint volume, estimated resolution time and possible geographical hotspots. Random Forest, XGBoost and suitable regression or forecasting approaches may be compared after a usable dataset has been prepared. These models are not described as implemented in the current application.
+
+\subsection{Out of Scope}
+The project does not claim that an AI model independently confirms the truth of a complaint, determines the legal responsibility of an authority or guarantees a resolution time. It also does not claim that predictive models, generative data production, severity prediction, OCR or a multilingual chatbot are already available. Such capabilities require separate implementation and evaluation.
+
+
+\section{REVIEW OF RELATED RESEARCH}
+\subsection{Vision–Language Learning and CLIP}
+Radford et al. introduced CLIP in the paper “Learning Transferable Visual Models From Natural Language Supervision” [1]. The work studies the use of natural-language descriptions as supervision for learning visual representations. Rather than training a model only to recognise a fixed list of classes, the approach learns to associate images with the text that describes them. The authors report pretraining on a dataset of approximately 400 million image–text pairs collected from the internet. After pretraining, text descriptions can be used to refer to visual concepts, enabling zero-shot transfer to tasks that were not used as a dedicated labelled training set.
+
+This idea is relevant to CivicTrack because civic issue categories can be represented as text prompts. The system can compare a complaint photograph with descriptions such as “a photograph of a pothole on a road” or “a photograph of garbage accumulated in a public place”. The model returns similarity-based scores for the candidate descriptions. The approach is flexible, but its performance on local civic photographs must be measured rather than assumed.
+
+\subsection{Sentence Embeddings and Semantic Similarity}
+Reimers and Gurevych proposed Sentence-BERT (SBERT), a method for producing sentence embeddings that can be compared efficiently using similarity measures such as cosine similarity [2]. Their work addresses the cost of comparing large numbers of sentence pairs using a conventional cross-encoder. Sentence embeddings are useful when a system needs to identify descriptions with similar meaning even when the wording is different.
+
+This research provides a methodological foundation for complaint comparison. For example, “water is leaking near the bus stop” and “there is a pipe leak beside the bus stand” may describe a similar event despite having limited exact word overlap. CivicTrack uses a Sentence-Transformers-based comparison service, but the exact embedding checkpoint should be recorded from the current source code before it is named in a final experimental claim.
+
+\subsection{Synthetic Data Research}
+Synthetic data research emphasises that generated records should not be judged only by how realistic a few examples appear. A useful evaluation considers statistical fidelity, whether important relationships are preserved, diversity, privacy risk and the performance of models trained on the generated data. Recent survey work by Stoian, Giunchiglia and Lukasiewicz reviews tabular data generation through these dimensions and discusses how the appropriate evaluation depends on the intended use [3]. This is relevant to CivicTrack because synthetic records would be used to test predictive methods, not to replace real civic observations.
+
+\subsection{Research Gap and Project Position}
+The project brings together complaint reporting, image–text category suggestion, semantic text comparison and geographical grouping in one application. The research extension asks whether carefully evaluated synthetic civic complaint records can help test predictive models when real historical data is limited. The contribution should be assessed through reproducible experiments and comparison with baselines. It should not be presented as proof that the system outperforms other civic platforms unless a fair comparative study has been conducted.
+
+
+\section{CLIP MODEL: PRINCIPLES, TRAINING AND ARCHITECTURE}
+\subsection{What CLIP Does}
+CLIP stands for Contrastive Language–Image Pre-training. It is a vision–language model that learns a relationship between an image and a natural-language description. It contains two main encoders: an image encoder and a text encoder. The image encoder converts a picture into a numerical vector, while the text encoder converts a sentence or prompt into another vector. Both vectors are mapped into a shared representation space so that the model can compare them. The CivicTrack implementation uses the pretrained checkpoint openai/clip-vit-base-patch32 through the Hugging Face Transformers zero-shot image-classification pipeline. The “ViT-B/32” name identifies the Vision Transformer Base image encoder with a patch size of 32. It is important to distinguish this checkpoint from other CLIP variants that use a different vision backbone or model size.
+
+\subsection{How the Original Model Was Trained}
+During pretraining, CLIP receives batches of images and their associated text descriptions. The image encoder processes each image and the text encoder processes its paired description. The model calculates similarities between all image and text representations in the batch. The training objective rewards the correct image–text pairing and penalises mismatched pairings. The objective is applied in both directions: finding the matching text for an image and finding the matching image for a text.
+
+This contrastive training encourages the representation of a matching image and description to become more compatible than representations of unrelated pairs. Because the training descriptions are written in natural language, the model can learn associations that are not restricted to a small, manually specified class list. Radford et al. report using approximately 400 million image–text pairs for the original pretraining study [1].
+
+\subsection{Architecture Used in CivicTrack}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.477\hsize\raggedright\arraybackslash}X|>{\hsize=1.523\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Component & \color{white}\bfseries Role in the model \\ \hline
+Image encoder & Processes the uploaded photograph and generates a visual embedding. \\ \hline
+Text encoder & Processes each candidate category description and generates a text embedding. \\ \hline
+Shared embedding space & Makes the image and text representations comparable. \\ \hline
+Similarity calculation & Measures the compatibility of the image embedding with each text embedding. \\ \hline
+Zero-shot prediction & Ranks the candidate category descriptions without a CivicTrack-specific classifier head being trained from scratch. \\ \hline
+\end{tabularx}
+\end{center}
+\subsection{Features Learned by the Model}
+The model does not use a short list of manually programmed visual rules. Its visual representation is learned from image data and can encode information at different levels, from local edges and textures to object parts and scene context. The text representation captures semantic information from the candidate prompt. The shared embedding space is the key mechanism that connects the two modalities. These are distributed numerical representations; they should not be described as a transparent checklist of features that a developer can directly inspect.
+
+\subsection{Zero-Shot Learning}
+Zero-shot classification means that a model can be asked to choose among candidate labels without being specifically fine-tuned on a labelled training set for those exact labels. In CivicTrack, the candidate labels are supplied as text descriptions at inference time. This is useful when the list of civic categories changes, although a new prompt does not guarantee correct recognition. The model still depends on the quality of its pretraining and the suitability of the prompts and photographs.
+
+\clearpage
+\section{CLIP-BASED CLASSIFICATION IN CIVICTRACK}
+\subsection{Why CLIP Was Selected}
+CivicTrack needs to interpret photographs submitted by citizens. A conventional image classifier generally requires a labelled training set for the classes it must predict. Preparing such a dataset can take time, especially when the project is still developing its category list. CLIP offers a practical starting point because it can compare a photograph with natural-language descriptions of possible classes using a pretrained model.
+
+The choice also fits the microservice design. The Python service can load the pretrained checkpoint and expose classification through a FastAPI endpoint. The Node.js backend does not need to run the model itself; it sends the image to the AI service and receives a structured result. This keeps model inference separate from authentication, complaint management and database operations.
+
+\subsection{Categories Used}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.391\hsize\raggedright\arraybackslash}X|>{\hsize=1.609\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Category & \color{white}\bfseries Example of a text description used for comparison \\ \hline
+Pothole & A photograph of a pothole on a road. \\ \hline
+Garbage & A photograph of accumulated garbage in a public area. \\ \hline
+Streetlight & A photograph showing a damaged or non-working streetlight. \\ \hline
+Water Leakage & A photograph of water leaking from a pipe or public supply line. \\ \hline
+Road Damage & A photograph of a damaged or broken road surface. \\ \hline
+Drainage & A photograph of a blocked or overflowing drain. \\ \hline
+Other & A photograph of a civic issue that does not fit the listed categories. \\ \hline
+\end{tabularx}
+\end{center}
+\subsection{Classification Workflow}
+1.
+
+The citizen selects or captures a photograph and submits it with the complaint.
+
+2.
+
+The application backend receives the complaint request and makes the image available to the AI service.
+
+3.
+
+The FastAPI endpoint validates the uploaded image. The supported formats are JPEG, PNG and WEBP, with a maximum file size of 10 MB.
+
+4.
+
+Pillow is used for image validation and processing before model inference. 5.
+
+The zero-shot classification pipeline compares the image against the candidate category descriptions.
+
+6.
+
+The AI service returns the predicted category, similarity/confidence score and a suggestion message.
+
+7.
+
+The application can use the returned category as assistance while retaining the complaint for citizen and administrator review.
+
+\subsection{Interpreting the Score}
+An example observed during project testing was a predicted category of “Pothole”, a similarity score of 77.42\% and the suggestion “Possible Pothole detected”. This is an example output, not a measured accuracy result. A CLIP similarity score expresses relative compatibility between the image and the supplied text candidates. It should not automatically be interpreted as a calibrated probability that the prediction is correct. If the application displays the score as a percentage, the interface should still explain that it is a model score.
+
+\subsection{Limitations}
+Photographs may be blurred, taken at night, captured from unusual angles or contain multiple issues. A model pretrained on broad internet images may not represent every local road surface, waste type or drainage condition equally well. Prompt wording can also affect the ranking. For these reasons, the category is a suggestion rather than a final administrative decision. Evaluation should use a labelled set of representative local civic photographs and report class-wise performance.
+
+\clearpage
+\section{SEMANTIC COMPLAINT COMPARISON}
+\subsection{Why Exact Text Matching Is Not Enough}
+Citizens describe the same problem in different ways. One person may write “large pothole near the main gate”, while another may write “road has a deep hole close to the entrance”. Exact keyword matching may fail because the descriptions do not share enough words. At the same time, two reports may contain similar words but refer to different places. Complaint comparison therefore needs to consider meaning and context rather than relying only on string equality.
+
+\subsection{Sentence Embeddings}
+A sentence-embedding model converts a text description into a fixed-length numerical vector. The vector is intended to represent semantic content, so descriptions with related meanings may be located near each other in the embedding space. Sentence-Transformers provides tools for generating sentence embeddings and comparing them. CivicTrack's AI service exposes a complaint-comparison operation through POST /compare-complaints.
+
+The exact embedding model name should be taken from the current comparison implementation before it is written into a final model inventory. The earlier project materials identify Sentence-Transformers-based multilingual comparison, but this report does not infer a specific checkpoint without verifying the source code.
+
+\subsection{Cosine Similarity}
+A common measure for comparing two sentence embeddings is cosine similarity. For vectors A and B, it is calculated as:
+
+\[\cos(A,B)=\frac{A\cdot B}{\|A\|\,\|B\|}\]
+The dot product measures the alignment of the two vectors, while the vector norms account for their magnitudes. A larger cosine similarity generally indicates that the two embeddings point in a more similar direction. The interpretation depends on the model and task; a similarity score is not automatically a probability.
+
+\subsection{Current Project Evidence}
+The supplied status report records a successful HTTP 200 response from the comparison endpoint and two observed semantic similarity values: 0.7546 and 0.8573. Both values exceeded the configured comparison threshold of 0.70 in that test. The backend logs associated both comparisons with the same cluster ID.
+
+These observations show that the comparison flow returned results and that the configured threshold was applied in the tested case. They do not establish model accuracy, precision or recall.
+
+\subsection{Threshold Selection and Human Review}
+A threshold determines when two descriptions are treated as a possible semantic match. A low threshold may connect unrelated reports, while a high threshold may fail to identify genuine duplicates. The threshold should be selected using a manually labelled set of complaint pairs. The dataset should include both positive pairs, where two descriptions refer to the same issue, and negative pairs, where they refer to different issues. The selected threshold should balance false matches and missed matches. Administrators should be able to inspect and correct proposed associations.
+
+\clearpage
+\section{GEOGRAPHICAL CLUSTERING AND MAP-BASED MONITORING}
+\subsection{Role of Location}
+Location is important because a civic complaint normally refers to a physical place. GPS coordinates help distinguish two reports about separate potholes and identify reports that may refer to one recurring issue. CivicTrack captures geographical coordinates during complaint submission and uses location information as one input to complaint grouping and map visualisation.
+
+\subsection{Combining Category, Distance and Meaning}
+The project design considers three types of evidence when associating complaints: the issue category, the geographical distance between reports and semantic similarity between their descriptions. Category comparison helps prevent unrelated issue types from being grouped together. Distance provides a spatial constraint. Semantic comparison helps identify descriptions that may refer to the same issue despite different wording. None of these signals is sufficient on its own. A previous implementation used an approximate 30-metre matching radius.
+
+Because the current source code has not been supplied for this report, this value is not treated as a confirmed final system constant. The exact radius and any category-specific rules should be documented from the active clustering implementation.
+
+\subsection{Distance Calculation}
+For two latitude–longitude points, geographical distance can be estimated using the Haversine formula. If $\phi$1 and $\phi$2 are the latitudes in radians, $\Delta$$\phi$ is the latitude difference, $\Delta$$\lambda$ is the longitude difference and R is the Earth's mean radius, then:
+
+\[a=\sin^2(\Delta\phi/2)+\cos(\phi_1)\cos(\phi_2)\sin^2(\Delta\lambda/2)\]
+\[d=2R\,\operatorname{atan2}(\sqrt a,\sqrt{1-a})\]
+The result d is an approximate distance along the Earth's surface. In a practical complaint system, GPS accuracy, buildings, road layout and the physical nature of the issue should also be considered. Two points that are close in straight-line distance are not necessarily the same physical asset or road segment.
+
+\subsection{Complaint Clusters}
+A ComplaintCluster represents a group of related reports. It can maintain group-level information such as report count, unique citizen count, category, location and report-volume level. Each complaint remains a separate record with its own complaint ID, images, status and status history. This separation is essential: the cluster is a monitoring aid, not a replacement for the individual report.
+
+\subsection{Map Visualisation}
+The frontend uses React-Leaflet and Leaflet for interactive maps. Administrators can inspect complaint locations and cluster information through map markers and related views. A heatmap implementation is also part of the project, but the supplied status notes identify it as an area still under troubleshooting. It should therefore be described as an implementation in progress rather than a fully verified feature.
+
+\subsection{Report Volume Is Not Severity}
+A cluster with many reports indicates that many submissions are associated with the same area or issue. It does not automatically mean that the issue is more dangerous or more severe. Severity estimation is a separate proposed feature and would require its own definition, data and evaluation.
+
+\clearpage
+\section{FUNCTIONAL MODULES AND COMPLAINT WORKFLOW}
+\subsection{Citizen Module}
+The citizen module provides the entry point for reporting civic problems. Users can register and log in, create a complaint, attach a photograph, provide a description and category, and capture GPS coordinates. After submission, the citizen can view their own complaints and follow the status information. Editing and deletion operations are included in the supplied project description, subject to the application's access rules.
+
+\subsection{Administrator Module}
+The administrator module supports the review and management of submitted complaints. Administrators can inspect complaint details, update status, examine related reports and view geographical information. Cluster views help present recurring reports together, while individual complaint records remain accessible. The administrator is responsible for reviewing AI suggestions and deciding how a report should be handled.
+
+\subsection{Complaint Lifecycle}
+8.
+
+Authentication: the user signs in and the backend applies the relevant access checks.
+
+9.
+
+Submission: the citizen enters a title, description, category and location, and attaches a photograph where available.
+
+\begin{enumerate}[start=10]
+\item Validation and storage: the backend validates the request, handles the image upload process and creates the complaint record.
+
+\item Image analysis: the backend can request a category suggestion from the Python FastAPI service.
+
+\item Complaint comparison: descriptions are compared to identify possible semantic matches.
+
+\item Geographical grouping: related reports may be associated with a cluster using category, proximity and semantic information.
+
+\item Monitoring: the administrator reviews the complaint and cluster information through the dashboard and map.
+
+\item Status update: the administrator updates the complaint status, and the citizen can track the progress.
+
+\end{enumerate}
+\subsection{Important Data Handling Rule}
+A repeated complaint is not rejected simply because another citizen has reported a similar issue. Each report has a separate identity and can contain different evidence or status information. When the system identifies a likely relationship, it links the report to a cluster. This design avoids losing the fact that several citizens independently experienced or observed the same problem.
+
+\subsection{Main Data Entities}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.494\hsize\raggedright\arraybackslash}X|>{\hsize=1.506\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Entity & \color{white}\bfseries Purpose \\ \hline
+User & Stores account and role information used by the application. \\ \hline
+Complaint & Stores an individual report, its description, category, image reference, location and status information. \\ \hline
+ComplaintCluster & Stores group-level information about reports associated with a common issue or area. \\ \hline
+Status history & Records the progress of a complaint over time. \\ \hline
+\end{tabularx}
+\end{center}
+\clearpage
+\section{TECHNOLOGY STACK AND IMPLEMENTATION STRUCTURE}
+\subsection{Frontend}
+The frontend is built with React.js and Vite using JavaScript. React provides a component-based approach for building the citizen and administrator interfaces. React Router is used for navigation between application pages, while the React Context API is used for shared application state such as authentication context. React-Leaflet and Leaflet provide map components, and the Leaflet heatmap plugin is used for heatmap-related functionality.
+
+\subsection{Main Backend}
+The application backend uses Node.js and Express.js. It exposes REST APIs used by the frontend and coordinates the main complaint workflow. Mongoose provides the object modelling layer for MongoDB. Multer handles multipart file uploads, Cloudinary stores uploaded photographs, and Axios is used for HTTP communication with the AI service. Authentication and role-based access checks are handled by the main backend so that the AI service does not become a separate route around application permissions.
+
+\subsection{AI Service}
+The AI service is developed in Python using FastAPI. Hugging Face Transformers provides access to the pretrained CLIP zero-shot image-classification pipeline, while PyTorch provides the model execution framework. Pillow is used for image validation and processing. The AI service runs separately from the Node.js backend and exposes health, image-classification and complaint-comparison operations.
+
+\subsection{Confirmed Project Structure}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=1.11\hsize\raggedright\arraybackslash}X|>{\hsize=0.89\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Folder / file & \color{white}\bfseries Responsibility \\ \hline
+frontend/src/context/AuthContext.jsx & Shared authentication context. \\ \hline
+frontend/src/pages/MapView.jsx & Map-related frontend page. \\ \hline
+frontend/src/services/api.js & Frontend API communication. \\ \hline
+frontend/src/App.jsx and main.jsx & Application composition and frontend entry point. \\ \hline
+backend/controllers/complaintController.js & Complaint request handling. \\ \hline
+backend/services/aiService.js & Backend communication with AI service. \\ \hline
+backend/models/Complaint.js & Complaint data model. \\ \hline
+backend/models/ComplaintCluster.js & Complaint cluster data model. \\ \hline
+backend/routes/complaintRoutes.js & Complaint route definitions. \\ \hline
+backend/config/server.js & Backend server configuration. \\ \hline
+ai-service/app/main.py & FastAPI application and endpoints. \\ \hline
+ai-service/app/image\_classifier.py & CLIP image-classification implementation. \\ \hline
+ai-service/requirements.txt and .env & Python dependencies and environment configuration. \\ \hline
+\end{tabularx}
+\end{center}
+Only the paths supplied in the project context are listed. This is not intended to be a complete directory listing of every file in the repository.
+
+\subsection{Development Ports}
+The supplied development configuration identifies port 5173 for the Vite frontend, port 5000 for the Express backend and port 8001 for the FastAPI AI service. These are development settings from the project context; deployment environments may use different ports or reverse-proxy configuration.
+
+\clearpage
+\section{IMPLEMENTATION STATUS AND AVAILABLE TEST EVIDENCE}
+\subsection{Implemented or Available Components}
+\begin{itemize}
+\item React-based citizen and administrator application foundation.
+
+\item User registration and login with citizen/admin role distinction.
+
+\item Complaint registration with title, description, category, GPS coordinates and photograph upload.
+
+\item Complaint records and status history in the backend data model.
+
+\item Cloudinary-based storage for complaint photographs.
+
+\item CLIP zero-shot image classification through the Python FastAPI service.
+
+\item Semantic comparison endpoint for two complaint descriptions.
+
+\item Location-based complaint grouping and cluster information.
+
+\item Map-based administrative monitoring using Leaflet and React-Leaflet.
+
+\end{itemize}
+\subsection{AI Service Endpoints}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.62\hsize\raggedright\arraybackslash}X|>{\hsize=1.38\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Method and path & \color{white}\bfseries Purpose \\ \hline
+GET / & Basic service route. \\ \hline
+GET /health & Health check for the AI service. \\ \hline
+POST /classify-image & Accepts an image and returns a CLIP-based category suggestion. \\ \hline
+POST /compare-complaints & Compares two complaint descriptions and returns similarity information. \\ \hline
+\end{tabularx}
+\end{center}
+The image-classification endpoint accepts JPEG, PNG and WEBP images and applies a 10 MB file-size limit. The image is validated and processed using Pillow before classification. The classification response includes a predicted category, a similarity/confidence score and a suggestion message.
+
+\subsection{Available Test Evidence}
+The project status notes record an example image-classification response in which the predicted category was Pothole, the similarity score was 77.42\% and the suggestion was “Possible Pothole detected”. This demonstrates the format of an observed response, but it does not establish the accuracy of the classifier across a test dataset.
+
+The comparison endpoint was tested and returned HTTP 200. Two observed semantic similarity scores were 0.7546 and 0.8573. Both exceeded the configured threshold of 0.70, and the backend logs associated both comparisons with the same cluster ID. These values are individual test observations. They are not precision, recall, F1-score or calibrated probabilities.
+
+\subsection{Verification Still Required}
+\begin{itemize}
+\item Inspect the relevant MongoDB cluster document to confirm that the expected complaint IDs are stored.
+
+\item Confirm that reportCount and uniqueCitizenCount are updated correctly after a new report is associated with a cluster.
+
+\item Verify the current cluster marker interface by compiling and testing the exact frontend page.
+
+\item Test the heatmap in the browser and record whether the issue has been resolved.
+
+\item Test image classification across a labelled collection of local civic photographs.
+
+\item Test complaint comparison using manually labelled positive and negative pairs.
+
+\end{itemize}
+\subsection{Reporting Results Honestly}
+A working API response is evidence that an endpoint executed successfully for a test input. It is not a substitute for an evaluation dataset. Any final performance table should state the number of test examples, class distribution, data split, threshold and evaluation procedure. If these details are not available, the report should present the observation as a functional test rather than as a model-performance result.
+
+\clearpage
+\section{PROPOSED RESEARCH: SYNTHETIC CIVIC COMPLAINT DATASET}
+\subsection{Motivation}
+Predictive modelling requires historical records that contain enough examples of different complaint types, locations, submission periods and resolution outcomes. A student project may not have access to a large, complete or consistently labelled civic dataset. Some records may also contain personal details or precise location information that should not be shared freely. Synthetic data can be explored as a way to create controlled test records for method development, provided that its limitations are clearly stated.
+
+\subsection{Research Objective}
+The proposed experiment is to investigate whether generative-AI-based synthetic civic complaint records can support the evaluation of predictive models when real historical data is limited. The intention is not to create fictional records and present them as actual citizen reports. Synthetic records should be labelled as generated and kept separate from live application data.
+
+\subsection{Proposed Data Fields}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.448\hsize\raggedright\arraybackslash}X|>{\hsize=1.552\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Field group & \color{white}\bfseries Possible variables for research \\ \hline
+Complaint details & Category, short description, generated issue type, submission channel. \\ \hline
+Time & Submission date, day of week, hour or time interval. \\ \hline
+Location & Coarsened area or grid cell, latitude/longitude only where safe and justified. \\ \hline
+Cluster information & Number of related reports, unique reporter count, cluster category. \\ \hline
+Operational outcome & Status and resolution duration, where such outcome labels exist. \\ \hline
+Generated labels & Synthetic record identifier and indication that the record is not real. \\ \hline
+\end{tabularx}
+\end{center}
+\subsection{Proposed Generation Process}
+\begin{enumerate}[start=16]
+\item Define a data dictionary and decide which fields are appropriate for synthetic generation.
+
+\item Inspect any permitted real data to understand value ranges, category proportions and relationships.
+
+\item Remove direct identifiers and avoid copying real citizen descriptions or exact private coordinates.
+
+\item Use a suitable generative method to create candidate records conditioned on selected complaint categories and time/location patterns.
+
+\item Apply schema validation and domain rules, such as valid category names and plausible date ordering.
+
+\item Check generated records for duplicates, impossible combinations and suspiciously repeated examples.
+
+\item Keep the generated dataset separate from real records and label it clearly as synthetic.
+
+\end{enumerate}
+\subsection{Quality Evaluation}
+Synthetic data should be assessed from several angles. Statistical fidelity examines whether the generated data preserves important distributions and relationships. Diversity checks whether the generator produces a useful range of cases rather than repeating a small number of patterns. Privacy assessment considers whether generated examples expose or reproduce information from source records.
+
+Downstream utility checks whether models trained on synthetic data can perform useful tasks on a separate real test set, if such a test set is available.
+
+\subsection{Research Caution}
+Synthetic data does not automatically solve data scarcity. A generator may reproduce bias in the source data, create unrealistic combinations or hide rare but important complaint types. If the generator is trained on too little data, it may overfit. The research should report the generation method, source-data limitations, privacy checks and evaluation procedure. No synthetic-data experiment is claimed as completed in the current CivicTrack application.
+
+\clearpage
+\section{PROPOSED PREDICTIVE MODELLING METHODOLOGY}
+\subsection{Research Questions}
+\begin{itemize}
+\item Can complaint-volume patterns be estimated from historical complaint records and time-related features?
+
+\item Can the likely resolution duration be estimated from the information available when a complaint is registered?
+
+\item Can geographical areas with a higher future concentration of complaints be identified from historical spatial and temporal patterns?
+
+\item How do conventional machine-learning models compare when trained on real, synthetic and combined datasets?
+
+\end{itemize}
+\subsection{Complaint-Volume Prediction}
+Complaint-volume prediction estimates the number of reports expected in a future time interval for a selected area or category. Possible input variables include historical counts, day of week, month, recent trends, category and a coarsened geographical unit. The target variable is a count for a future period, such as the number of complaints in the next day or week. The task can be treated as regression or time-series forecasting depending on how the data is organised.
+
+\subsection{Resolution-Time Estimation}
+Resolution-time estimation predicts the time between complaint registration and a defined resolution event. The target must be defined carefully: for example, elapsed hours or days between creation and the first status marked as resolved. Possible predictors include complaint category, submission period, area, current workload or cluster report volume, if these fields are reliably available. Records that have not yet been resolved create a censoring problem and should not simply be assigned an invented resolution time.
+
+\subsection{Geographical Hotspot Prediction}
+Hotspot prediction aims to identify areas where complaint activity may increase in a future period. The city can be divided into spatial grid cells or another consistent geographical unit. Historical complaints can then be aggregated by area and time. A model may estimate the future count for each cell, after which areas with relatively high predicted counts can be highlighted for administrative review. A predicted hotspot is an estimate of reporting activity, not proof that an infrastructure failure exists.
+
+\subsection{Candidate Models}
+\begin{center}\small
+\rowcolors{2}{pale}{white}
+\begin{tabularx}{\linewidth}{|>{\hsize=0.583\hsize\raggedright\arraybackslash}X|>{\hsize=1.014\hsize\raggedright\arraybackslash}X|>{\hsize=1.403\hsize\raggedright\arraybackslash}X|}\hline
+\rowcolor{navy}\color{white}\bfseries Model & \color{white}\bfseries Possible role & \color{white}\bfseries Considerations \\ \hline
+Random Forest & Regression for complaint counts or resolution duration. & Handles non-linear relationships; can provide feature-importance estimates but may not extrapolate time trends well. \\ \hline
+XGBoost & Gradient-boosted decision trees for tabular prediction. & Often effective on structured data; requires careful tuning and leakage control. \\ \hline
+Baseline models & Historical mean, last-period value or simple seasonal baseline. & Essential comparison; a complex model should improve on a simple reference. \\ \hline
+Time-series models & Forecasting regular complaint counts over time. & Require consistent time intervals and sufficient history. \\ \hline
+\end{tabularx}
+\end{center}
+\subsection{Experimental Design}
+The dataset should be divided in a way that respects time. Randomly mixing future and past records can leak information and make a forecast appear better than it would be in practice. A chronological split is more appropriate: earlier records are used for training, a later period for validation and the latest period for testing. The same split should be used when comparing candidate models. Model selection should be based on validation data, while the test set should be reserved for final reporting.
+
+\subsection{Status of the Research Models}
+Random Forest, XGBoost and forecasting approaches are candidates for future experiments. The current CivicTrack application does not yet claim that these models have been trained, deployed or evaluated. The report therefore defines the research methodology without inventing predictions or performance values.
+
+\clearpage
+\section{EVALUATION PLAN, LIMITATIONS AND RESPONSIBLE USE}
+\subsection{Predictive Model Metrics}
+For regression tasks such as complaint-volume and resolution-time estimation, Mean Absolute Error (MAE) and Root Mean Squared Error (RMSE) can be used. MAE gives the average absolute difference between predicted and actual values. RMSE penalises larger errors more strongly. R-squared can describe the proportion of variance explained by a regression model, but it should be interpreted alongside error measures and may be negative on a test set.
+
+\[\mathrm{MAE}=\frac1n\sum_{i=1}^n|y_i-\hat y_i|\]
+\[\mathrm{RMSE}=\sqrt{\frac1n\sum_{i=1}^n(y_i-\hat y_i)^2}\]
+For classification tasks, accuracy, precision, recall and F1-score are relevant.
+
+Accuracy measures the proportion of correct predictions. Precision measures how many predicted positives are correct, while recall measures how many actual positives are detected. F1-score is the harmonic mean of precision and recall. For imbalanced complaint categories, macro-F1 and per-class results should be reported rather than relying on accuracy alone.
+
+\[\mathrm{Precision}=\frac{TP}{TP+FP}\qquad\mathrm{Recall}=\frac{TP}{TP+FN}\]
+\[F1=2\frac{\mathrm{Precision}\,\mathrm{Recall}}{\mathrm{Precision}+\mathrm{Recall}}\]
+\subsection{Synthetic Data Metrics}
+The proposed synthetic dataset should be evaluated for statistical fidelity, diversity, privacy and downstream utility. Fidelity can be examined by comparing distributions and relationships between real and synthetic variables. Diversity can be assessed by measuring repeated or near-duplicate records and the coverage of categories and combinations. Privacy assessment should consider whether synthetic records closely reproduce sensitive source examples. Downstream utility can be measured by training a model on synthetic data and testing it on a separate real dataset, where an appropriate real test set is available.
+
+\subsection{Functional Testing of the Application}
+\begin{itemize}
+\item Check registration and login for both citizen and administrator roles.
+
+\item Verify that a citizen can create a complaint with valid text, category, image and coordinates.
+
+\item Check image file validation, supported formats and the 10 MB limit.
+
+\item Verify that the backend stores the complaint and its image reference correctly.
+
+\item Check that the AI service returns a category suggestion for supported images.
+
+\item Test complaint comparison with both similar and dissimilar descriptions.
+
+\item Verify that a new related complaint remains an individual record while being associated with a cluster.
+
+\item Check that administrators can review a complaint and update its status.
+
+\item Verify map markers, filters, cluster details and heatmap behaviour in the browser.
+
+\end{itemize}
+\subsection{Limitations}
+CLIP may perform differently on local photographs than on the broad images used in pretraining. Prompt wording and image quality can affect its category ranking.
+
+Semantic similarity can produce false matches, especially when two reports use similar words for separate locations. Geographical distance alone cannot establish that two reports refer to the same physical asset. The heatmap and cluster-marker interface also require continued browser verification. Predictive modelling will depend on the availability, quality and completeness of historical data.
+
+\subsection{Responsible Use and Data Protection}
+Complaint photographs and GPS coordinates may reveal personal or sensitive contextual information. Access should be limited according to user roles, and uploaded media should be handled through secure configuration. Synthetic datasets should not contain real personal identifiers. AI suggestions should remain reviewable, and administrators should be able to correct them. A model's score should not be used as the sole reason to reject a complaint or deny a citizen access to the reporting process.
+
+\clearpage
+\section{CONCLUSION AND REFERENCES}
+\subsection{Conclusion}
+CivicTrack (JanSetu) is designed as a connected platform for reporting and monitoring civic infrastructure problems. Its main contribution is the combination of a citizen complaint workflow, administrator review, image-based category suggestions, semantic complaint comparison and location-based grouping. The use of a separate Python AI microservice allows model inference to remain distinct from the main Node.js application backend.
+
+The CLIP integration provides a flexible way to suggest categories by comparing uploaded photographs with natural-language descriptions. Semantic comparison supports the identification of reports that may describe the same issue, while geographical information helps identify nearby reports. Complaint clustering gives administrators a group-level view without removing individual complaint records. These functions are decision-support mechanisms; they do not replace administrative judgement.
+
+The proposed research extends the project towards synthetic civic complaint data and predictive modelling. It outlines experiments for complaint-volume prediction, resolution-time estimation and geographical hotspot forecasting. The work will require a documented dataset, careful chronological evaluation, comparison with simple baselines and transparent reporting of errors. Synthetic data must be checked for fidelity, diversity, privacy and downstream usefulness. The immediate development priorities are to verify database cluster persistence, complete browser testing of map features, test the image classifier on a labelled local dataset and evaluate semantic matching using labelled complaint pairs. These steps will provide a stronger basis for judging the system's reliability and for deciding which research extensions are practical.
+
+\subsection{References}
+[1] A. Radford et al., “Learning Transferable Visual Models From Natural Language
+
+Supervision,” Proceedings of the 38th International Conference on Machine Learning, PMLR, vol. 139, pp. 8748–8763, 2021.
+
+\url{https://proceedings.mlr.press/v139/radford21a.html}
+
+[2] N. Reimers and I. Gurevych, “Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks,” Proceedings of EMNLP-IJCNLP, pp. 3982–3992, 2019. \url{https://doi.org/10.18653/v1/D19-1410}
+
+[3] M. C. Stoian, E. Giunchiglia and T. Lukasiewicz, “A Survey on Tabular Data Generation: Utility, Alignment, Fidelity, Privacy, and Beyond,” arXiv:2503.05954, 2025. \url{https://arxiv.org/abs/2503.05954}
+
+[4] Hugging Face, “CLIP model documentation and model checkpoint: openai/clip-vit-base-patch32.” \url{https://huggingface.co/openai/clip-vit-base-patch32}
+
+[5] OpenAI, “CLIP: Contrastive Language–Image Pre-training — source code repository.” \url{https://github.com/openai/CLIP}
+
+[6] FastAPI, “FastAPI Documentation.” \url{https://fastapi.tiangolo.com/}
+
+[7] Hugging Face, “Transformers Documentation: Zero-shot image classification pipeline.” \url{https://huggingface.co/docs/transformers/tasks/zero_shot_image_classification}
+
+[8] React, “React Documentation.” \url{https://react.dev/}
+
+[9] MongoDB, “MongoDB Manual.” \url{https://www.mongodb.com/docs/manual/}
+
+[10] Leaflet, “Leaflet Documentation.” \url{https://leafletjs.com/reference.html}
+
+\clearpage
+\section{SYSTEM ARCHITECTURE AND COMPONENT INTERACTION}
+The architecture separates the user interface, application logic, AI inference, persistent data and image storage. The React frontend is the point through which citizens and administrators interact with CivicTrack. It sends application requests to the Node.js/Express backend through REST APIs. The backend validates requests, applies authentication and role checks, coordinates complaint operations and communicates with the database and AI service.
+
+\begin{center}
+\IfFileExists{architecture.png}{\includegraphics[width=\linewidth]{architecture.png}}{%
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[n/.style={draw=navy,rounded corners,align=center,text width=3cm,minimum height=2cm,fill=blue!7,font=\small},a/.style={-{Latex},navy}]
+\node[n] (f) {\textbf{FRONTEND}\\ React.js + Vite\\ Citizen portal / Admin dashboard\\ React Router + Context API};
+\node[n,right=1cm of f] (b) {\textbf{APPLICATION BACKEND}\\ Node.js + Express.js\\ REST API / role checks\\ Complaint workflow};
+\node[n,right=1cm of b] (ai) {\textbf{AI MICROSERVICE}\\ Python + FastAPI\\ CLIP zero-shot classifier\\ Semantic comparison};
+\node[n,right=1cm of ai] (u) {\textbf{CITIZEN / ADMIN}\\ Uses web UI\\ Submits and tracks\\ Reviews and updates};
+\node[n,below=1.4cm of f,xshift=1.6cm] (db) {\textbf{DATABASE}\\ MongoDB + Mongoose\\ Users and complaints\\ Complaint clusters};
+\node[n,below=1.4cm of ai] (im) {\textbf{IMAGE STORAGE}\\ Cloudinary\\ Uploaded complaint photos};
+\node[n,below=1.4cm of u] (m) {\textbf{MAP SERVICES}\\ Leaflet + React-Leaflet\\ OpenStreetMap tiles\\ Complaint points / clusters};
+\draw[a,<->] (f)--(b); \draw[a,<->] (b)--(ai); \draw[a] (b)--(db); \draw[a] (b)--(im); \draw[a] (m)--(u); \draw[a,<->] (db)--(m);
+\end{tikzpicture}}}
+\end{center}
+\subsection{Frontend Layer}
+The frontend is built with React.js and Vite. It provides the citizen complaint pages and administrator dashboard. React Router supports navigation, while the Context API shares authentication-related state. React-Leaflet and Leaflet display complaint locations and cluster information. The frontend communicates with the backend rather than connecting directly to MongoDB or invoking model inference on its own.
+
+\subsection{Application Backend Layer}
+Node.js and Express.js form the central application layer. The backend receives frontend requests, checks the user's permissions, validates complaint information and coordinates data operations. It uses Mongoose to interact with MongoDB and Axios to call the separate FastAPI service. Keeping authentication and authorization in this layer ensures that AI endpoints do not bypass the application's access controls.
+
+\subsection{AI Microservice Layer}
+The Python FastAPI service runs independently on the configured development port 8001. It exposes a health route, an image-classification route and a complaint-comparison route. The image-classification route uses the pretrained CLIP checkpoint to compare a photograph with candidate text labels. The comparison route returns semantic similarity information for two complaint descriptions. The AI service returns results to the Node.js backend; it does not directly update the citizen interface or bypass the main application's data rules.
+
+\subsection{Database and Image Storage}
+MongoDB stores application information, including users, individual complaints, complaint clusters and status history. Mongoose provides the backend data models. Cloudinary stores uploaded complaint photographs. The backend manages the association between a complaint and its image reference, while the database retains the complaint's structured information. This arrangement avoids treating image files as ordinary text fields in the complaint record.
+
+\subsection{End-to-End Communication}
+\begin{enumerate}[start=23]
+\item The citizen or administrator opens the React application in a browser.
+
+\item The frontend sends a REST request to the Express backend running on the configured development port 5000.
+
+\item The backend validates the request and performs the required application checks.
+
+\item For image analysis or semantic comparison, the backend calls the FastAPI service on the configured development port 8001.
+
+\item The AI service performs inference or similarity comparison and returns its result to the backend.
+
+\item The backend decides what application data should be saved or returned, and uses MongoDB and Cloudinary as required.
+
+\item The frontend displays the complaint information, AI suggestion, status or map data returned by the backend.
+
+\end{enumerate}
+\subsection{Development Configuration and Closing Note}
+The supplied development configuration uses port 5173 for the Vite frontend, port 5000 for the Express backend and port 8001 for the FastAPI service. These values describe the local development arrangement and may change in deployment. The architecture is intended to keep the application workflow under the control of the main backend while allowing the AI service to evolve independently.
+
+Architecture summary: React frontend $\to$ Node.js/Express backend $\to$ Python FastAPI AI service $\to$ backend $\to$ MongoDB / Cloudinary $\to$ React frontend.
+
+\end{document}
